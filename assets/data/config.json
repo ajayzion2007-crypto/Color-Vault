@@ -1,0 +1,6 @@
+{
+  "title": "2D1 Game",
+  "canvasWidth": 800,
+  "canvasHeight": 600,
+  "targetFps": 60
+}
