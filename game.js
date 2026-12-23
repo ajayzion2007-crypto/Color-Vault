@@ -71,6 +71,29 @@
     { type: "console", x: 260, y: 538, w: 48, h: 20 },
   ];
 
+  const KEY_PALETTE = {
+    red: { fill: "#ef4444", glow: "rgba(239, 68, 68, 0.3)", label: "RED" },
+    blue: { fill: "#3b82f6", glow: "rgba(59, 130, 246, 0.3)", label: "BLUE" },
+    green: { fill: "#22c55e", glow: "rgba(34, 197, 94, 0.3)", label: "GREEN" },
+    yellow: { fill: "#eab308", glow: "rgba(234, 179, 8, 0.3)", label: "YELLOW" },
+  };
+
+  const collectedKeys = new Set();
+
+  const colorKeys = [
+    { id: "red", x: 100, y: 120, r: 12, collected: false },
+    { id: "blue", x: 100, y: 480, r: 12, collected: false },
+    { id: "green", x: 380, y: 150, r: 12, collected: false },
+    { id: "yellow", x: 380, y: 450, r: 12, collected: false },
+  ];
+
+  const colorDoors = [
+    { id: "red", x: 220, y: 214, w: 22, h: 86, locked: true },
+    { id: "blue", x: 220, y: 300, w: 22, h: 86, locked: true },
+    { id: "green", x: 520, y: 24, w: 22, h: 126, locked: true },
+    { id: "yellow", x: 520, y: 450, w: 22, h: 126, locked: true },
+  ];
+
   // Interactive Vault Door
   const vaultDoor = {
     x: canvas.width - WALL_THICKNESS - 8,
@@ -101,6 +124,16 @@
     const box = { x: x - radius, y: y - radius, w: radius * 2, h: radius * 2 };
     for (const w of walls) {
       if (rectOverlap(box, w)) return true;
+    }
+
+    for (const door of colorDoors) {
+      if (door.locked && rectOverlap(box, door)) {
+        if (collectedKeys.has(door.id)) {
+          door.locked = false;
+        } else {
+          return true;
+        }
+      }
     }
     for (const d of decorations) {
       if (d.type === "pillar") {
@@ -181,6 +214,16 @@
 
     for (const w of walls) {
       if (rectOverlap(box, w)) return true;
+    }
+
+    for (const door of colorDoors) {
+      if (door.locked && rectOverlap(box, door)) {
+        if (collectedKeys.has(door.id)) {
+          door.locked = false;
+        } else {
+          return true;
+        }
+      }
     }
 
     for (const d of decorations) {
@@ -277,6 +320,16 @@
     }
 
     const half = player.size / 2;
+    // Check color key collection
+    for (const k of colorKeys) {
+      if (!k.collected && Math.hypot(player.x - k.x, player.y - k.y) < half + k.r) {
+        k.collected = true;
+        collectedKeys.add(k.id);
+        const badge = document.querySelector(`.key-badge[data-key="${k.id}"]`);
+        if (badge) badge.classList.add("collected");
+      }
+    }
+
     const dist = Math.hypot(player.x - target.x, player.y - target.y);
     if (dist < half + target.radius) {
       score += 1;
@@ -452,13 +505,62 @@
     ctx.restore();
   }
 
+  function drawColorDoors() {
+    for (const door of colorDoors) {
+      const palette = KEY_PALETTE[door.id];
+      if (!door.locked) {
+        ctx.strokeStyle = palette.fill;
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 4]);
+        ctx.strokeRect(door.x, door.y, door.w, door.h);
+        ctx.setLineDash([]);
+        continue;
+      }
+
+      ctx.fillStyle = palette.fill;
+      ctx.fillRect(door.x, door.y, door.w, door.h);
+      ctx.strokeStyle = "#f8fafc";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(door.x, door.y, door.w, door.h);
+    }
+  }
+
+  function drawColorKeys() {
+    for (const k of colorKeys) {
+      if (k.collected) continue;
+      const palette = KEY_PALETTE[k.id];
+      const pulse = 1 + Math.sin(elapsedTime * 5) * 0.14;
+
+      ctx.fillStyle = palette.glow;
+      ctx.beginPath();
+      ctx.arc(k.x, k.y, k.r * 1.7 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = palette.fill;
+      ctx.beginPath();
+      ctx.arc(k.x, k.y, k.r, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "#f8fafc";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "bold 9px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(palette.label, k.x, k.y - k.r - 6);
+    }
+  }
+
   function render() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     drawVaultFloor();
     drawPlatforms();
     drawWalls();
+    drawColorDoors();
     drawDecorations();
     drawVaultDoor();
+    drawColorKeys();
     drawInteractiveOrb();
     drawPlayer();
   }
