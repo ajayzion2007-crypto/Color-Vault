@@ -24,9 +24,19 @@
   const player = {
     x: 100,
     y: canvas.height / 2,
+    vx: 0,
+    vy: 0,
     size: 26,
-    speed: 250,
-    dashSpeed: 500,
+    accel: 1800,
+    friction: 1400,
+    maxSpeed: 240,
+    dashSpeed: 480,
+    facingX: 1,
+    facingY: 0,
+    walkCycle: 0,
+    isMoving: false,
+    isDashing: false,
+    trail: [],
     color: "#38bdf8",
   };
 
@@ -165,46 +175,106 @@
     keys.delete(e.key.toLowerCase());
   });
 
-  function movePlayer(dx, dy) {
+  function isPlayerColliding(x, y) {
     const half = player.size / 2;
+    const box = { x: x - half, y: y - half, w: player.size, h: player.size };
 
-    player.x += dx;
-    let box = { x: player.x - half, y: player.y - half, w: player.size, h: player.size };
     for (const w of walls) {
-      if (rectOverlap(box, w)) {
-        player.x -= dx;
-        break;
+      if (rectOverlap(box, w)) return true;
+    }
+
+    for (const d of decorations) {
+      if (d.type === "pillar") {
+        if (Math.hypot(x - d.x, y - d.y) < half + d.r) return true;
+      } else if (rectOverlap(box, d)) {
+        return true;
       }
     }
 
-    player.y += dy;
-    box = { x: player.x - half, y: player.y - half, w: player.size, h: player.size };
-    for (const w of walls) {
-      if (rectOverlap(box, w)) {
-        player.y -= dy;
-        break;
+    return false;
+  }
+
+  function movePlayer(dx, dy) {
+    if (dx !== 0) {
+      if (!isPlayerColliding(player.x + dx, player.y)) {
+        player.x += dx;
+      } else {
+        player.vx = 0;
+      }
+    }
+
+    if (dy !== 0) {
+      if (!isPlayerColliding(player.x, player.y + dy)) {
+        player.y += dy;
+      } else {
+        player.vy = 0;
       }
     }
   }
 
   function update(dt) {
     elapsedTime += dt;
-    let dx = 0;
-    let dy = 0;
+    let ix = 0;
+    let iy = 0;
 
-    if (keys.has("arrowleft") || keys.has("a")) dx -= 1;
-    if (keys.has("arrowright") || keys.has("d")) dx += 1;
-    if (keys.has("arrowup") || keys.has("w")) dy -= 1;
-    if (keys.has("arrowdown") || keys.has("s")) dy += 1;
+    if (keys.has("arrowleft") || keys.has("a")) ix -= 1;
+    if (keys.has("arrowright") || keys.has("d")) ix += 1;
+    if (keys.has("arrowup") || keys.has("w")) iy -= 1;
+    if (keys.has("arrowdown") || keys.has("s")) iy += 1;
 
-    if (dx !== 0 || dy !== 0) {
-      const length = Math.hypot(dx, dy);
-      dx /= length;
-      dy /= length;
+    if (ix !== 0 || iy !== 0) {
+      const length = Math.hypot(ix, iy);
+      ix /= length;
+      iy /= length;
+      player.facingX = ix;
+      player.facingY = iy;
+      player.isMoving = true;
+    } else {
+      player.isMoving = false;
     }
 
-    const currentSpeed = keys.has(" ") ? player.dashSpeed : player.speed;
-    movePlayer(dx * currentSpeed * dt, dy * currentSpeed * dt);
+    player.isDashing = keys.has(" ") && player.isMoving;
+    const targetMaxSpeed = player.isDashing ? player.dashSpeed : player.maxSpeed;
+
+    if (player.isMoving) {
+      player.vx += ix * player.accel * dt;
+      player.vy += iy * player.accel * dt;
+      const speed = Math.hypot(player.vx, player.vy);
+      if (speed > targetMaxSpeed) {
+        player.vx = (player.vx / speed) * targetMaxSpeed;
+        player.vy = (player.vy / speed) * targetMaxSpeed;
+      }
+    } else {
+      const speed = Math.hypot(player.vx, player.vy);
+      const drop = player.friction * dt;
+      if (speed <= drop) {
+        player.vx = 0;
+        player.vy = 0;
+      } else {
+        player.vx -= (player.vx / speed) * drop;
+        player.vy -= (player.vy / speed) * drop;
+      }
+    }
+
+    movePlayer(player.vx * dt, player.vy * dt);
+
+    // Update walk animation & dash trail
+    const currentSpeed = Math.hypot(player.vx, player.vy);
+    if (currentSpeed > 15) {
+      player.walkCycle += dt * (player.isDashing ? 18 : 11);
+    } else {
+      player.walkCycle = 0;
+    }
+
+    if (player.isDashing) {
+      player.trail.push({ x: player.x, y: player.y, alpha: 0.55 });
+    }
+    for (let i = player.trail.length - 1; i >= 0; i--) {
+      player.trail[i].alpha -= dt * 3.2;
+      if (player.trail[i].alpha <= 0) {
+        player.trail.splice(i, 1);
+      }
+    }
 
     const half = player.size / 2;
     const dist = Math.hypot(player.x - target.x, player.y - target.y);
@@ -343,12 +413,43 @@
 
   function drawPlayer() {
     const half = player.size / 2;
-    ctx.fillStyle = player.color;
-    ctx.fillRect(player.x - half, player.y - half, player.size, player.size);
+
+    // Dash trail afterimages
+    for (const t of player.trail) {
+      ctx.fillStyle = `rgba(56, 189, 248, ${t.alpha * 0.6})`;
+      ctx.fillRect(t.x - half, t.y - half, player.size, player.size);
+    }
+
+    // Idle breathing / walk bobbing animation
+    const bobOffset = player.isMoving
+      ? Math.sin(player.walkCycle) * 2.5
+      : Math.sin(elapsedTime * 3) * 1.2;
+
+    ctx.save();
+    ctx.translate(player.x, player.y + bobOffset);
+
+    // Shadow
+    ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+    ctx.beginPath();
+    ctx.ellipse(0, half + 2 - bobOffset, half * 0.85, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Body
+    ctx.fillStyle = player.isDashing ? "#7dd3fc" : player.color;
+    ctx.fillRect(-half, -half, player.size, player.size);
 
     ctx.strokeStyle = "#e0f2fe";
     ctx.lineWidth = 2;
-    ctx.strokeRect(player.x - half, player.y - half, player.size, player.size);
+    ctx.strokeRect(-half, -half, player.size, player.size);
+
+    // Directional visor / eyes
+    const eyeOffsetX = player.facingX * 4;
+    const eyeOffsetY = player.facingY * 4;
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(-6 + eyeOffsetX, -4 + eyeOffsetY, 4, 6);
+    ctx.fillRect(2 + eyeOffsetX, -4 + eyeOffsetY, 4, 6);
+
+    ctx.restore();
   }
 
   function render() {
