@@ -3,18 +3,81 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>2D1 Game</title>
+  <title>COLOR VAULT</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <main class="game-container">
+  <!-- Animated Puzzle-Themed Background -->
+  <div class="puzzle-bg" aria-hidden="true">
+    <div class="puzzle-grid"></div>
+    <div class="floating-tile tile-1"></div>
+    <div class="floating-tile tile-2"></div>
+    <div class="floating-tile tile-3"></div>
+    <div class="floating-tile tile-4"></div>
+    <div class="floating-tile tile-5"></div>
+    <div class="floating-tile tile-6"></div>
+  </div>
+
+  <!-- Main Menu Screen -->
+  <section id="mainMenu" class="menu-screen">
+    <div class="menu-card">
+      <div class="vault-badge">PUZZLE EDITION</div>
+      <h1 class="game-title" aria-label="COLOR VAULT">
+        <span class="c-1">C</span><span class="c-2">O</span><span class="c-3">L</span><span class="c-4">O</span><span class="c-5">R</span>
+        <span class="title-space"></span>
+        <span class="c-6">V</span><span class="c-1">A</span><span class="c-2">U</span><span class="c-3">L</span><span class="c-4">T</span>
+      </h1>
+      <p class="game-subtitle">Unlock the chromatic chambers. Match, dash, and solve.</p>
+
+      <!-- Level Information Panel -->
+      <div class="level-info-card">
+        <div class="level-info-header">
+          <span class="level-label">CURRENT LEVEL</span>
+          <span id="menuLevelBadge" class="level-badge">LEVEL 1 / 5</span>
+        </div>
+        <div id="menuLevelName" class="level-name">Prism Gate</div>
+        <div class="level-meta">
+          <span>Objective: <strong id="menuLevelObjective">Collect 10 Orbs</strong></span>
+          <span>Difficulty: <strong id="menuLevelDifficulty">Easy</strong></span>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="menu-actions">
+        <button id="playBtn" class="btn btn-primary" type="button">
+          <span>PLAY</span>
+        </button>
+        <button id="howToPlayBtn" class="btn btn-secondary" type="button">
+          <span>HOW TO PLAY</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- How to Play Modal -->
+  <div id="howToPlayModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="howToPlayTitle">
+    <div class="modal-card">
+      <h2 id="howToPlayTitle">How to Play</h2>
+      <ul class="instructions-list">
+        <li><strong>Move:</strong> Use <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or <kbd>Arrow Keys</kbd> to navigate the vault.</li>
+        <li><strong>Dash:</strong> Hold <kbd>Space</kbd> to boost your movement speed.</li>
+        <li><strong>Objective:</strong> Collect glowing color orbs to unlock the vault and advance through levels.</li>
+      </ul>
+      <button id="closeModalBtn" class="btn btn-primary" type="button">GOT IT</button>
+    </div>
+  </div>
+
+  <!-- Game Screen -->
+  <main id="gameScreen" class="game-container hidden">
     <header class="hud">
+      <div class="hud-item">Level: <span id="hudLevel">1</span></div>
       <div class="hud-item">Score: <span id="score">0</span></div>
-      <div class="hud-item">Controls: Arrow Keys / WASD to Move, Space to Dash</div>
       <div class="hud-item">FPS: <span id="fps">60</span></div>
+      <button id="backToMenuBtn" class="btn-hud" type="button">Menu</button>
     </header>
     <canvas id="gameCanvas" width="800" height="600"></canvas>
   </main>
+
   <script src="game.js"></script>
 </body>
 </html>

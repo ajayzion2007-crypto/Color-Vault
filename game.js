@@ -1,10 +1,22 @@
 (() => {
+  const mainMenu = document.getElementById("mainMenu");
+  const gameScreen = document.getElementById("gameScreen");
+  const howToPlayModal = document.getElementById("howToPlayModal");
+
+  const playBtn = document.getElementById("playBtn");
+  const howToPlayBtn = document.getElementById("howToPlayBtn");
+  const closeModalBtn = document.getElementById("closeModalBtn");
+  const backToMenuBtn = document.getElementById("backToMenuBtn");
+
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
   const scoreEl = document.getElementById("score");
   const fpsEl = document.getElementById("fps");
+  const hudLevelEl = document.getElementById("hudLevel");
 
   const keys = new Set();
+  let isPlaying = false;
+  let animationFrameId = null;
 
   const player = {
     x: canvas.width / 2,
@@ -17,6 +29,7 @@
 
   let target = spawnTarget();
   let score = 0;
+  let currentLevel = 1;
   let lastTime = performance.now();
   let fpsTimer = 0;
   let frameCount = 0;
@@ -31,7 +44,46 @@
     };
   }
 
+  function startGame() {
+    mainMenu.classList.add("hidden");
+    gameScreen.classList.remove("hidden");
+    isPlaying = true;
+    hudLevelEl.textContent = String(currentLevel);
+    lastTime = performance.now();
+    if (!animationFrameId) {
+      animationFrameId = requestAnimationFrame(loop);
+    }
+  }
+
+  function returnToMenu() {
+    isPlaying = false;
+    if (animationFrameId) {
+      cancelAnimationFrame(animationFrameId);
+      animationFrameId = null;
+    }
+    gameScreen.classList.add("hidden");
+    mainMenu.classList.remove("hidden");
+  }
+
+  playBtn.addEventListener("click", startGame);
+  backToMenuBtn.addEventListener("click", returnToMenu);
+
+  howToPlayBtn.addEventListener("click", () => {
+    howToPlayModal.classList.remove("hidden");
+  });
+
+  closeModalBtn.addEventListener("click", () => {
+    howToPlayModal.classList.add("hidden");
+  });
+
+  howToPlayModal.addEventListener("click", (e) => {
+    if (e.target === howToPlayModal) {
+      howToPlayModal.classList.add("hidden");
+    }
+  });
+
   window.addEventListener("keydown", (e) => {
+    if (!isPlaying) return;
     const key = e.key.toLowerCase();
     if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) {
       e.preventDefault();
@@ -66,7 +118,6 @@
     player.x = Math.max(half, Math.min(canvas.width - half, player.x));
     player.y = Math.max(half, Math.min(canvas.height - half, player.y));
 
-    // Check target collection
     const dist = Math.hypot(player.x - target.x, player.y - target.y);
     if (dist < half + target.radius) {
       score += 1;
@@ -97,19 +148,19 @@
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     drawGrid();
 
-    // Draw target orb
     ctx.fillStyle = target.color;
     ctx.beginPath();
     ctx.arc(target.x, target.y, target.radius, 0, Math.PI * 2);
     ctx.fill();
 
-    // Draw player
     const half = player.size / 2;
     ctx.fillStyle = player.color;
     ctx.fillRect(player.x - half, player.y - half, player.size, player.size);
   }
 
   function loop(now) {
+    if (!isPlaying) return;
+
     const dt = Math.min((now - lastTime) / 1000, 0.05);
     lastTime = now;
 
@@ -123,8 +174,6 @@
 
     update(dt);
     render();
-    requestAnimationFrame(loop);
+    animationFrameId = requestAnimationFrame(loop);
   }
-
-  requestAnimationFrame(loop);
 })();
